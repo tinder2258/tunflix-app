@@ -3,6 +3,8 @@ package com.tunflix.tv;
 import android.app.Activity;
 import android.app.UiModeManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.net.Uri;
@@ -66,8 +68,19 @@ public class MainActivity extends Activity {
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, true);
 
+        final SharedPreferences prefs = getSharedPreferences("tunflix", MODE_PRIVATE);
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface public void exit() { runOnUiThread(new Runnable() { public void run() { finish(); } }); }
+            // حفظ ثابت (SharedPreferences) للتقدم في المشاهدة وغيرو
+            @JavascriptInterface public String getPref(String k) { return prefs.getString(k, ""); }
+            @JavascriptInterface public void setPref(String k, String v) { prefs.edit().putString(k, v).apply(); }
+            // الهاتف: الشاشة تتقلب أفقي وقت المشغّل
+            @JavascriptInterface public void setLandscape(final boolean on) {
+                if (isTv) return;
+                runOnUiThread(new Runnable() { public void run() {
+                    setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                } });
+            }
         }, "AndroidApp");
 
         web.setWebViewClient(new WebViewClient() {
@@ -97,8 +110,9 @@ public class MainActivity extends Activity {
             public void onShowCustomView(View view, CustomViewCallback cb) {
                 if (customView != null) { cb.onCustomViewHidden(); return; }
                 customView = view; customCallback = cb;
-                web.setVisibility(View.GONE);
+                web.setVisibility(View.INVISIBLE);
                 root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                if (!isTv) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                 hideSystemUi();
             }
             @Override
@@ -138,7 +152,11 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onPause() { super.onPause(); web.onPause(); CookieManager.getInstance().flush(); }
+    @Override protected void onPause() {
+        // نخلّيو الموقع يسجّل وين وصلت في الفيديو قبل ما التطبيق يتسكّر
+        try { web.evaluateJavascript("window.dispatchEvent(new Event('pagehide'));", null); } catch (Exception ignored) {}
+        super.onPause(); web.onPause(); CookieManager.getInstance().flush();
+    }
     @Override protected void onResume() { super.onResume(); web.onResume(); hideSystemUi(); }
     @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); web.destroy(); super.onDestroy(); }
 }

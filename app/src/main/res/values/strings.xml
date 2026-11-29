@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TunFlix</string>
+    <!-- ✏️ رابط موقعك: بدّلو هنا كان تحب -->
+    <string name="start_url">https://tunflix-tv.vercel.app/</string>
+</resources>
